@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quantum Deep Space Command Scheduler</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <canvas id="sceneCanvas" aria-label="3D Earth Mars command scheduling simulation"></canvas>
+    <div class="space-vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>Deep Space Scheduler</h1>
+          <p>Earth to Mars command link simulator</p>
+        </div>
+      </div>
+      <div class="mission-clock">
+        <span id="missionDate">-</span>
+        <strong id="missionTime">-</strong>
+      </div>
+      <div class="metric-strip" aria-label="mission metrics">
+        <div class="metric">
+          <span>One-way delay</span>
+          <strong id="delayMetric">-</strong>
+        </div>
+        <div class="metric">
+          <span>Distance</span>
+          <strong id="distanceMetric">-</strong>
+        </div>
+        <div class="metric">
+          <span>Visibility</span>
+          <strong id="visibilityMetric">-</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="hud">
+      <section class="panel control-panel" aria-label="mission controls">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Mission Control</span>
+            <h2>Timeline</h2>
+          </div>
+          <button id="resetViewBtn" class="icon-button" type="button" title="Reset camera">⌂</button>
+        </div>
+
+        <label class="field">
+          <span>Mission day</span>
+          <input id="timeScrub" type="range" min="0" max="780" value="0" step="0.01" />
+        </label>
+
+        <div class="transport-row">
+          <button id="playBtn" class="primary-button" type="button">Play</button>
+          <button id="stepBackBtn" class="icon-button" type="button" title="Step back">‹</button>
+          <button id="stepForwardBtn" class="icon-button" type="button" title="Step forward">›</button>
+          <select id="speedSelect" aria-label="Playback speed">
+            <option value="60">1 min/s</option>
+            <option value="600">10 min/s</option>
+            <option value="3600" selected>1 hr/s</option>
+            <option value="21600">6 hr/s</option>
+            <option value="86400">1 day/s</option>
+          </select>
+        </div>
+
+        <div class="segmented" role="group" aria-label="camera focus">
+          <button class="segment active" data-focus="wide" type="button">Wide</button>
+          <button class="segment" data-focus="earth" type="button">Earth</button>
+          <button class="segment" data-focus="mars" type="button">Mars</button>
+          <button class="segment" data-focus="rover" type="button">Rover</button>
+        </div>
+
+        <div class="panel-subhead">
+          <h2>Command Uplink</h2>
+          <span id="plannerBadge">QISA-lite ready</span>
+        </div>
+
+        <label class="field">
+          <span>Action</span>
+          <select id="actionSelect">
+            <option value="move">Move forward</option>
+            <option value="left">Turn left</option>
+            <option value="right">Turn right</option>
+            <option value="drill">Drill sample</option>
+            <option value="photo">Panorama photo</option>
+            <option value="telemetry">Send telemetry</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Desired arrival at Mars</span>
+          <input id="targetArrival" type="datetime-local" />
+        </label>
+
+        <div class="inline-fields">
+          <label class="field compact">
+            <span>Priority</span>
+            <input id="priorityInput" type="range" min="1" max="10" value="7" step="1" />
+          </label>
+          <output id="priorityOutput">7</output>
+        </div>
+
+        <label class="field">
+          <span>Scheduler</span>
+          <select id="schedulerSelect">
+            <option value="qisa">QISA-lite optimizer</option>
+            <option value="sequential">Sequential visibility</option>
+            <option value="robust">Robust jitter guard</option>
+            <option value="nominal">Nominal light-time</option>
+          </select>
+        </label>
+
+        <div class="command-actions">
+          <button id="planCommandBtn" class="primary-button" type="button">Plan command</button>
+          <button id="sendNowBtn" class="secondary-button" type="button">Transmit now</button>
+        </div>
+        <button id="batchBtn" class="ghost-button" type="button">Generate optimized sol batch</button>
+      </section>
+
+      <section class="panel telemetry-panel" aria-label="telemetry">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Mars Surface</span>
+            <h2>Robot Telemetry</h2>
+          </div>
+          <span id="roverMode" class="status-pill">standby</span>
+        </div>
+
+        <div class="rover-readouts">
+          <div>
+            <span>Latitude</span>
+            <strong id="roverLat">-</strong>
+          </div>
+          <div>
+            <span>Longitude</span>
+            <strong id="roverLon">-</strong>
+          </div>
+          <div>
+            <span>Heading</span>
+            <strong id="roverHeading">-</strong>
+          </div>
+          <div>
+            <span>Traverse</span>
+            <strong id="roverDistance">-</strong>
+          </div>
+        </div>
+
+        <div class="drive-pad" aria-label="quick robot commands">
+          <button data-drive="left" type="button">↺</button>
+          <button data-drive="move" type="button">↑</button>
+          <button data-drive="right" type="button">↻</button>
+          <button data-drive="photo" type="button">▣</button>
+        </div>
+
+        <div class="panel-subhead queue-head">
+          <h2>Command Queue</h2>
+          <button id="clearCompletedBtn" class="mini-button" type="button">Clear done</button>
+        </div>
+        <div id="commandQueue" class="command-queue" aria-live="polite"></div>
+
+        <div class="panel-subhead">
+          <h2>Event Log</h2>
+          <span id="eventCount">0 events</span>
+        </div>
+        <div id="eventLog" class="event-log" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <section class="bottom-console" aria-label="signal timeline">
+      <div class="signal-overview">
+        <div>
+          <span class="eyebrow">Active signal</span>
+          <strong id="activeSignalTitle">No active uplink</strong>
+        </div>
+        <span id="activeSignalEta">-</span>
+      </div>
+      <div class="signal-track">
+        <div id="signalProgress" class="signal-progress"></div>
+      </div>
+      <div id="timelineTicks" class="timeline-ticks"></div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <noscript>
+      <div class="noscript">This simulator needs JavaScript and WebGL enabled.</div>
+    </noscript>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
